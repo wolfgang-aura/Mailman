@@ -1161,7 +1161,8 @@ class CompactQueryTests(unittest.TestCase):
         "title": "fix: mark owner cells stale when state setter crosses embedded app",
         "state": "open",
         "url": "https://github.com/marimo-team/marimo/pull/10915",
-        "createdAt": "2026-09-20T00:00:00Z",
+        # Relative: a fixed date ages past STALE_ATTEMPT_DAYS and stops blocking.
+        "createdAt": (datetime.now(UTC) - timedelta(days=5)).isoformat(),
         "body": (
             "When a `mo.state` setter runs inside an embedded notebook, the "
             "getter cells in the owner app were never marked stale."
