@@ -536,6 +536,7 @@ before trusting either.
 
 - Host operating system: Windows.
 - Verified Python: CPython 3.14.3. The project supports Python 3.12 and newer.
+- The full suite takes about 19 minutes (2026-12-01: 2588 tests, 306 subtests). Run it in the background with no 10-minute cap and write the output to a file. A `| tail` pipe reports `tail`'s exit code, so a cut-off run looks like exit 0.
 - Codex CLI: installed at `%APPDATA%\npm\codex.cmd` and authenticated. It executed a real fixture on 2026-09-02.
 - Claude CLI: installed from the Claude desktop app's terminal, so npm put it inside the MSIX package at `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\npm\claude.cmd`, not the real `%APPDATA%\npm`. Since `7244e10`, `mailman.hostpaths.find_executable` searches packaged npm folders after PATH, so `doctor`, the adapters and `resolve_tool` find it without `probe-tool`. It is authenticated. It executed a real review on 2026-09-02. Its adapter flags are verified against the installed build: `--print`, `--input-format`, `--output-format`, `--permission-mode` (`acceptEdits`, `plan`), `--disallowedTools`, `--model`, and the undocumented but accepted `--max-turns`.
 - Both CLIs were absent from the host earlier on 2026-09-02 and were installed with `npm install -g @anthropic-ai/claude-code @openai/codex` from an independent terminal. Before that install, a Claude Code agent session reported both as present while the host did not have them. Confirm agent CLI presence from an independent terminal, never from inside an agent session.
@@ -1162,3 +1163,6 @@ implemented, so every retrospective records `skill_version` as `unversioned`.
   - `typeddjango/djangorestframework-stubs#1073`: `unknown` -> `attention`; head is intgr's `03de67e`, dirty, our 2026-11-10 reply is the last comment. No work.
   - Not in the watch (Mailman #520): `opensearch-project/opensearch-mcp-server-py#354` open, review required, read by hand.
   - `tqdm/tqdm#1837` has a competitor opened 2026-11-18 (PR 1926, `contrib/telegram.py`, unreviewed). No action.
+- Same day, attended, after the operator approved both items (counts adjusted from the 00:44 UTC reading, not re-read): 35 merged, 13 closed, 20 open.
+  - `pdm-project/pdm#3883`: closed by us 2026-12-01 01:19 UTC, no comment. Record 0053; provenance `CLOSED`. The screen now fails the `policy` gate for a required human attestation (Mailman #523); a re-screen at 01:24 UTC rejected the repository on that gate (`requires_attestation` true).
+  - `wolfgang-aura/sqlmesh`: fork delete approved, but the session's permission rules denied `gh repo delete`; the fork still exists.

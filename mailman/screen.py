@@ -634,6 +634,20 @@ _POLICY_NO_AI_COMMENTS = re.compile(
     re.IGNORECASE,
 )
 
+#: A project that merges nothing until a person attests they reviewed the diff.
+#: pdm's AGENTS.md: "PRs without this attestation will not be merged" and an
+#: assistant "MUST NOT write or check the attestation". The operator does not
+#: review diffs, so nobody here can attest. Mailman #523.
+REQUIRES_ATTESTATION = "human-attestation"
+_POLICY_ATTESTATION = re.compile(
+    r"(?:"
+    r"\bhuman\s+attestation\b"
+    r"|\b(?:pull\s+requests?|prs?)\s+without\s+(?:this\s+|the\s+|an?\s+)?"
+    r"(?:human\s+)?attestation\b"
+    r")",
+    re.IGNORECASE,
+)
+
 _POLICY_PATHS = (
     "CONTRIBUTING.md",
     ".github/CONTRIBUTING.md",
@@ -1501,11 +1515,15 @@ _CONSTRAINT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (NO_DUPLICATE_PULL_REQUESTS, _POLICY_NO_DUPLICATES),
     (REQUIRES_CLA, _POLICY_CLA),
     (NO_AI_COMMENTS, _POLICY_NO_AI_COMMENTS),
+    (REQUIRES_ATTESTATION, _POLICY_ATTESTATION),
 )
 
 #: The constraints whose quote is the whole sentence rather than the matched
 #: phrase, because the phrase alone does not say what the rule is.
 _SENTENCE_CONSTRAINTS = frozenset({PRIOR_DISCUSSION, NO_DUPLICATE_PULL_REQUESTS})
+
+#: A constraint that closes the repository to us rather than shaping the work.
+_CLOSING_CONSTRAINTS = frozenset({REQUIRES_CLA, REQUIRES_ATTESTATION})
 
 
 def _constraints(source: str, flat: str, found: list[dict[str, Any]]) -> None:
@@ -2184,13 +2202,18 @@ def _policy_gate(gh: _Gh, slug: str) -> dict[str, Any]:
                     " A signed CLA is needed before a first pull request "
                     "merges, and the operator does not sign CLAs."
                 )
+            if REQUIRES_ATTESTATION in kinds:
+                detail += (
+                    " A person has to attest they reviewed each pull request, "
+                    "and the operator does not review diffs."
+                )
         else:
             detail = f"{read} says nothing that closes AI-assisted work"
         return _gate(
             "policy",
-            # The operator will not sign CLAs, so a CLA project is closed to
-            # us like an AI ban is. Mailman #469.
-            passed=REQUIRES_CLA not in kinds,
+            # The operator will not sign CLAs or attest to a diff, so such a
+            # project is closed to us like an AI ban is. Mailman #469, #523.
+            passed=not kinds & _CLOSING_CONSTRAINTS,
             blocking=True,
             detail=detail,
             data={
@@ -2206,6 +2229,7 @@ def _policy_gate(gh: _Gh, slug: str) -> dict[str, Any]:
                 ),
                 "requires_cla": REQUIRES_CLA in kinds,
                 "forbids_ai_comments": NO_AI_COMMENTS in kinds,
+                "requires_attestation": REQUIRES_ATTESTATION in kinds,
                 # Marks a screen that read CLA checks; one from before #440
                 # may say False for an EasyCLA repository. Mailman #442.
                 "cla_checks_read": True,
@@ -2235,8 +2259,8 @@ def _policy_gate(gh: _Gh, slug: str) -> dict[str, Any]:
         )
     return _gate(
         "policy",
-        passed=REQUIRES_CLA not in kinds,
-        blocking=REQUIRES_CLA in kinds,
+        passed=not kinds & _CLOSING_CONSTRAINTS,
+        blocking=bool(kinds & _CLOSING_CONSTRAINTS),
         detail=detail,
         data={
             "source": None,
@@ -2248,6 +2272,7 @@ def _policy_gate(gh: _Gh, slug: str) -> dict[str, Any]:
             "forbids_duplicate_pull_requests": NO_DUPLICATE_PULL_REQUESTS in kinds,
             "requires_cla": REQUIRES_CLA in kinds,
             "forbids_ai_comments": NO_AI_COMMENTS in kinds,
+            "requires_attestation": REQUIRES_ATTESTATION in kinds,
             "cla_checks_read": True,
             "constraints": constraints,
             "pull_request_base": _pull_request_base([template]),

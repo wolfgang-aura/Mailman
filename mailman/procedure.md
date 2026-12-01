@@ -182,7 +182,9 @@ a time; a screen costs about 200 GitHub core calls.
    A guide that needs a signed Contributor License Agreement before a first
    pull request merges is recorded as the `cla` constraint (`requires_cla`)
    and fails the `policy` gate: the operator does not sign CLAs, so the
-   repository is out (#469).
+   repository is out (#469). A guide that requires a human attestation on each
+   pull request is recorded as `human-attestation` (`requires_attestation`) and
+   fails the same gate: the operator does not review diffs (#523).
    Freshness asks whether outside work merges here; the `responsiveness` gate
    asks how long a stranger waits for a first word, because a collaborator's
    merge satisfies freshness and says nothing about a stranger's silence. Of

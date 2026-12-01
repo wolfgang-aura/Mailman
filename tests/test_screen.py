@@ -2497,6 +2497,50 @@ class ScreenTests(unittest.TestCase):
         )
         self.assertIn("Contributor License Agreement", constraint["quote"])
 
+    def test_a_required_human_attestation_fails_the_screen(self) -> None:
+        # pdm-project/pdm AGENTS.md. The operator does not review diffs, so he
+        # cannot attest to one. Mailman #523.
+        with tempfile.TemporaryDirectory() as temporary:
+            record = _screen(
+                Path(temporary),
+                FakeGitHub(
+                    policies={
+                        "CONTRIBUTING.md": "# Contributing\nOpen a PR.\n",
+                        "AGENTS.md": (
+                            "### Human Attestation (Required for All PRs)\n"
+                            "The human attests in the PR description that they "
+                            "have reviewed and take responsibility for the "
+                            "changes. PRs without this attestation will not be "
+                            "merged.\n"
+                        ),
+                    }
+                ),
+            )
+        gate = _named(record, "policy")
+
+        self.assertEqual(record["verdict"], "fail")
+        self.assertFalse(gate["passed"])
+        self.assertTrue(gate["data"]["requires_attestation"])
+        self.assertIn("attestation", gate["detail"])
+
+    def test_a_build_provenance_attestation_is_no_human_attestation(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            record = _screen(
+                Path(temporary),
+                FakeGitHub(
+                    policies={
+                        "CONTRIBUTING.md": (
+                            "# Contributing\nReleases publish a build provenance "
+                            "attestation. AI tools are fine for writing code.\n"
+                        )
+                    }
+                ),
+            )
+        gate = _named(record, "policy")
+
+        self.assertTrue(gate["passed"])
+        self.assertFalse(gate["data"]["requires_attestation"])
+
     def test_a_ban_on_ai_generated_comments_is_recorded(self) -> None:
         # open-telemetry/opentelemetry-python AGENTS.md. Mailman #443.
         with tempfile.TemporaryDirectory() as temporary:
