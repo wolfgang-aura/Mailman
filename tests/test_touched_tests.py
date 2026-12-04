@@ -548,6 +548,21 @@ class RunTouchedTestsTests(_RunFixture):
         )
         self.assertEqual(record["deselected"], ["tests/test_xbrl.py::test_host_blocked"])
 
+    def test_a_workspace_prefixed_deselect_matches_its_file(self) -> None:
+        # Zappa run for issue 1498: a target with no pytest config gets Mailman's
+        # rootdir, so the frozen deselect ids start with the workspace path;
+        # none matched `tests/test_xbrl.py` and the stage hung on them.
+        node = f".mailman/runs/{self.run_directory.name}/workspace/tests/test_xbrl.py::test_host_blocked"
+        (self.run_directory / "prompts.json").write_text(
+            json.dumps({"verification_command": [
+                str(self.python), "-m", "pytest", "tests/test_xbrl.py", "--deselect", node,
+            ]}),
+            encoding="utf-8",
+        )
+        record = self._run(FakeExecutor())
+        self.assertEqual(record["command"][-2:], ["--deselect", node])
+        self.assertEqual(record["deselected"], [node])
+
     def test_a_frozen_verification_marker_filter_carries_over(self) -> None:
         # nicegui run 20260930T113729Z-2bd5a4 verified with `-m 'not screen'`
         # (no Chrome on this host); touched tests ran the browser tests and

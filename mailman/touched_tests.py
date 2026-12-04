@@ -713,12 +713,23 @@ def verification_settings(run_directory: Path) -> list[str]:
     return kept
 
 
+_WORKSPACE_PREFIX = re.compile(r"^(?:\./)?\.mailman/runs/[^/]+/workspace/")
+
+
 def deselects_for(run_directory: Path, paths: list[str]) -> list[str]:
-    """The verification deselects whose test file is among `paths`."""
+    """The verification deselects whose test file is among `paths`.
+
+    A target with no pytest configuration of its own gets Mailman's
+    `pyproject.toml` as pytest's rootdir, so its node ids carry the
+    `.mailman/runs/RUN/workspace/` prefix. The prefix names the same file as
+    the workspace-relative `paths`, and the id keeps it when passed on because
+    the touched run starts in the same directory. The Zappa run for issue 1498
+    hung the stage on 26 tests the verification had already deselected.
+    """
     wanted = {path.replace("\\", "/") for path in paths}
     return [
         node for node in verification_deselects(run_directory)
-        if node.split("::", 1)[0].replace("\\", "/") in wanted
+        if _WORKSPACE_PREFIX.sub("", node.split("::", 1)[0].replace("\\", "/")) in wanted
     ]
 
 def _write(run_directory: Path, record: dict[str, Any]) -> dict[str, Any]:
