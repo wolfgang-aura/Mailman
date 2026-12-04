@@ -810,6 +810,26 @@ class TestDirectoryTests(_RunFixture):
         self.assertEqual(record["directory_retry"]["root"]["failed"], 80)
         self.assertIsNone(touched_tests_verdict(record)[0])
 
+    def test_the_directory_rerun_keeps_the_frozen_deselects(self) -> None:
+        # Zappa run for issue 1498: the rerun passed `test_xbrl.py`, which no
+        # frozen id named, so the hanging tests it had deselected ran again.
+        node = f".mailman/runs/{self.run_directory.name}/workspace/tests/test_xbrl.py::test_host_blocked"
+        (self.run_directory / "prompts.json").write_text(
+            json.dumps({"verification_command": [
+                str(self.python), "-m", "pytest", "tests/test_xbrl.py", "--deselect", node,
+            ]}),
+            encoding="utf-8",
+        )
+        executor = SequenceExecutor([
+            (1, "FAILED tests/test_xbrl.py::test_a - FileNotFoundError\n"
+                "80 failed, 15 passed in 1.0s\n"),
+            (0, "95 passed in 1.0s\n"),
+        ])
+        record = self._run(executor)
+        self.assertEqual(record["working_directory"], "tests")
+        self.assertEqual(record["command"][-2:], ["--deselect", node])
+        self.assertEqual(record["deselected"], [node])
+
     def test_the_root_run_stands_when_the_test_directory_does_no_better(self) -> None:
         executor = SequenceExecutor([
             (1, "FAILED tests/test_xbrl.py::test_a - boom\n1 failed, 2 passed in 1.0s\n"),

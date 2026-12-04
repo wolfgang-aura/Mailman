@@ -1424,19 +1424,22 @@ def _run_touched_tests(
     if marker_filter:
         record["marker_filter"] = marker_filter
 
-    def deselect_for(paths: list[str]) -> list[str]:
-        kept = deselects_for(run_directory, paths)
+    def deselect_for(paths: list[str], directory: str | None = None) -> list[str]:
+        # The directory retry passes paths relative to the directory it starts
+        # in; the frozen ids name the file from the workspace root.
+        named = [f"{directory}/{path}" for path in paths] if directory else paths
+        kept = deselects_for(run_directory, named)
         record["deselected"] = kept
         return [argument for node in kept for argument in ("--deselect", node)]
 
     cache = NO_CACHE
     settings = verification_settings(run_directory) if runner == "pytest" else []
 
-    def command_for(paths: list[str]) -> list[str]:
+    def command_for(paths: list[str], directory: str | None = None) -> list[str]:
         if runner == "pytest":
             return [
                 python, "-m", "pytest", *paths, "-q", *cache,
-                *settings, *marker, *deselect_for(paths),
+                *settings, *marker, *deselect_for(paths, directory),
             ]
         return [python, "-m", "unittest", *paths]
 
@@ -1488,7 +1491,7 @@ def _run_touched_tests(
     record["working_directory"] = "."
     if runner == "pytest" and directory and result.exit_code == 1 and not result.timed_out:
         local = [PurePosixPath(path).relative_to(directory).as_posix() for path in files]
-        local_command = command_for(local)
+        local_command = command_for(local, directory)
         moved = execute(
             local_command, working_directory=workspace / directory,
             timeout_seconds=timeout_seconds,
