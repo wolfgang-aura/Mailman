@@ -1171,3 +1171,8 @@ implemented, so every retrospective records `skill_version` as `unversioned`.
   - Not in the watch (Mailman #520): `opensearch-project/opensearch-mcp-server-py#354` went `DIRTY` (CHANGELOG conflict with upstream 357). Merged main locally as `8067463` (signed off) in run `20261112T031035Z-958c93`, 63 touched tests pass. Push awaits the operator.
   - `bluesky/bluesky#2084`: back to `attention` on the same 2026-10-12 check run with head unchanged; a watch classification flip, Mailman #526. No work.
   - `wolfgang-aura/sqlmesh` fork: gone (deleted by the operator after 2026-12-01).
+- Re-read 2026-12-11 (`mailman hunt watch` checked_at 04:01 UTC, previous 2026-12-08 07:29 UTC; unattended `pr-followup`): 68 filed, 35 merged, 13 closed, 20 open (8 attention, 8 ok, 3 inherited, 1 approved). No upstream write made.
+  - `wntrblm/nox#1191`: `attention` -> `ok`, `dirty` -> `unstable` after the operator's push of `b5c3cc1`; one check, none failing.
+  - `tqdm/tqdm#1837`: `inherited` -> `attention`, head `96e8caf` unchanged, no comment. The only red check is `pre-commit.ci - pr`: flake8 B018 in `benchmarks/benchmarks.py:20` and `tests/tests_tqdm.py:1201`, files the PR does not touch (it changes `contrib/discord.py`, `contrib/telegram.py`, `tests/tests_contrib.py`). Other open tqdm PRs fail it too (1967, 1966, 1960). Inherited in substance; the watch flipped because the count of other failing PRs changed. No work.
+  - `pretix/pretix#6564`: `attention` -> `inherited` (CLA check fails on 3 of 5 other open PRs). Still parked.
+  - Unchanged attention rows, no work: bleachbit#2397, bluesky#2084, poetry#11052 (behind, head not ours), dishka#771, anndata#2666, pydoctor#958, djangorestframework-stubs#1073.
