@@ -1181,3 +1181,8 @@ implemented, so every retrospective records `skill_version` as `unversioned`.
   - `tqdm/tqdm#1837`: `blocked` -> `behind`, head `96e8caf` unchanged, same unrelated `pre-commit.ci` failure. No work.
   - Not in the watch (Mailman #520): `opensearch-project/opensearch-mcp-server-py#354`, head `8067463` ours. nathaliellenaa reviewed 2026-12-10 22:41 UTC with two nits: share `quote_path_param` instead of duplicating it in `helper.py`, and comment why the memory tools keep `safe=''`. Done locally as `1795037` in run `20261112T031035Z-958c93` (new `src/opensearch/path_params.py`, 63 touched tests pass, ruff clean, signed off). Push awaits the operator. Mend Security Check still fails, as on other PRs.
   - Unchanged attention rows, no work: bleachbit#2397, bluesky#2084, poetry#11052, dishka#771 (Tishka17's 2026-11-12 request was answered by our push `181f79b`), anndata#2666, pydoctor#958, djangorestframework-stubs#1073.
+- Re-read 2026-12-21 (`mailman hunt watch`, `mailman contributions --refresh`, about 03:44 UTC; previous 2026-12-15 13:09 UTC; unattended `pr-followup`): 68 filed, 36 merged, 13 closed, 19 open (7 attention, 9 ok, 2 inherited, 1 approved). No upstream write made.
+  - `bleachbit/bleachbit#2397`: merged 2026-12-16 by az0, squash `24de201`, diff identical to ours. Record 0054.
+  - `pretix/pretix#6564`: watch says `ok`, which is wrong. The head's `verification/cla-signed` status is gone (0 statuses), not passing (Mailman #527). Still parked.
+  - `tqdm/tqdm#1837`: the unrelated `pre-commit.ci` failure cleared; still `behind`. No work.
+  - Not in the watch (Mailman #520): `opensearch-project/opensearch-mcp-server-py#354`, open, head `1795037` (the operator pushed the review nits), `REVIEW_REQUIRED`, no new human comment.
