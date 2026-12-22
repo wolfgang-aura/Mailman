@@ -31,6 +31,8 @@ from mailman.screen import (
     forbids_duplicate_pull_requests,
     load_screen,
     pull_request_base,
+    issue_label_missing,
+    requires_issue_label,
     requires_prior_discussion,
     refusal_stands,
     screen_is_current,
@@ -66,6 +68,7 @@ from mailman.targeting import (
     MAINTAINER_PENDING_FIX,
     MAINTAINER_REMARK_ELSEWHERE,
     MERGED_BEFORE_ISSUE_DAYS,
+    MISSING_ISSUE_LABEL,
     NO_CLAIM_CHECK,
     NO_DUPLICATE_SEARCH,
     NO_MAINTAINER_REPLY,
@@ -100,7 +103,9 @@ from mailman.toolchain import resolve_tool
 #: project voice's closed fix that no maintainer rejected. Mailman #199.
 #: 15 refuses an issue that lacks the approval command a repository's
 #: triage workflow requires. Mailman #417.
-PRESCREEN_SCHEMA_VERSION = 15
+#: 16 refuses an issue without the label a repository's guide requires
+#: before a pull request. Mailman #528.
+PRESCREEN_SCHEMA_VERSION = 16
 ISSUE_SCREENS = "issue-screens"
 #: A pre-screen filters a shortlist; it is not the filing gate. The run stage
 #: still re-runs the duplicate search under its own one-hour limit, and
@@ -308,6 +313,7 @@ DECIDABLE = (
     # rate-limited batch passed issues with none. Mailman #342.
     NO_CLAIM_CHECK,
     NO_MAINTAINER_REPLY,
+    MISSING_ISSUE_LABEL,
     OPEN_PULL_REQUEST,
     ALREADY_FIXED_UPSTREAM,
     UNACKNOWLEDGED_ATTEMPTS,
@@ -1020,6 +1026,16 @@ def prescreen_issue(
         thread_blocking.append(MAINTAINER_DISPUTED)
     if required and claims.get("maintainer_replied") is False and not shortlist_engaged:
         thread_blocking.append(NO_MAINTAINER_REPLY)
+    label_rule = requires_issue_label(screen)
+    if label_rule and issue_label_missing(
+        label_rule,
+        captured.get("labels") or [],
+        maintainer_filed=bool(
+            claims.get("reporter_is_maintainer")
+            or (shortlisted or {}).get("maintainer_filed")
+        ),
+    ):
+        thread_blocking.append(MISSING_ISSUE_LABEL)
     if record["maintainer_closed_attempts"]:
         thread_blocking.append(MAINTAINER_CLOSED_ATTEMPT)
     if record["maintainer_owned_attempts"]:
@@ -1152,6 +1168,11 @@ def prescreen_issue(
                 f"{slug} requires a maintainer to have answered the issue "
                 f"before a pull request exists ({required.get('quote')!r}), and "
                 "nobody who speaks for the project has replied on this one"
+            )
+        if MISSING_ISSUE_LABEL in thread_blocking:
+            details.append(
+                f"{slug} takes a pull request only for a labelled issue "
+                f"({label_rule.get('quote')!r}), and this one lacks the label"
             )
         if MAINTAINER_CLOSED_ATTEMPT in thread_blocking:
             named = ", ".join(

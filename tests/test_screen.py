@@ -24,6 +24,7 @@ from mailman.screen import (
     forbids_duplicate_pull_requests,
     load_screen,
     render_screen,
+    requires_issue_label,
     requires_prior_discussion,
     screen_repository,
     screen_shortlist,
@@ -2496,6 +2497,44 @@ class ScreenTests(unittest.TestCase):
             entry for entry in gate["data"]["constraints"] if entry["kind"] == "cla"
         )
         self.assertIn("Contributor License Agreement", constraint["quote"])
+
+    def test_a_labelled_issue_rule_is_recorded(self) -> None:
+        # sibson/redbeat CONTRIBUTING.md. Mailman #528.
+        with tempfile.TemporaryDirectory() as temporary:
+            record = _screen(
+                Path(temporary),
+                FakeGitHub(
+                    policies={
+                        "CONTRIBUTING.md": (
+                            "- **Features.** Agree on the design first.\n"
+                            "- **Issues the maintainer filed** take pull requests "
+                            "only when labelled\n  `help wanted` or "
+                            "`good first issue`.\n"
+                        )
+                    }
+                ),
+            )
+        gate = _named(record, "policy")
+
+        self.assertTrue(gate["passed"])
+        self.assertTrue(gate["data"]["requires_issue_label"])
+        self.assertIn("help wanted", requires_issue_label(record)["quote"])
+
+    def test_a_rule_about_pull_request_labels_is_not_an_issue_rule(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            record = _screen(
+                Path(temporary),
+                FakeGitHub(
+                    policies={
+                        "CONTRIBUTING.md": (
+                            "Pull requests are merged only when labelled "
+                            "`ready-to-merge`.\n"
+                        )
+                    }
+                ),
+            )
+
+        self.assertFalse(_named(record, "policy")["data"]["requires_issue_label"])
 
     def test_a_required_human_attestation_fails_the_screen(self) -> None:
         # pdm-project/pdm AGENTS.md. The operator does not review diffs, so he

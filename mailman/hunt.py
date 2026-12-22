@@ -59,6 +59,7 @@ DROP_CODES = {
     "issue-assigned", "work-handed-over", "open-pull-request",
     "already-fixed-upstream", "bug-not-reproduced", "fails-freshness-bar",
     "reproduction-not-machine-checked", "no-maintainer-reply",
+    "missing-issue-label",
     # The project's own fix is parked; no repair makes the target ours.
     # Mailman #199.
     "maintainer-pending-fix",

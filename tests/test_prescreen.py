@@ -70,6 +70,7 @@ from mailman.targeting import (
     MAINTAINER_CLOSED_ATTEMPT_REAFFIRMED,
     MAINTAINER_OWNED_FIX,
     MAINTAINER_PENDING_FIX,
+    MISSING_ISSUE_LABEL,
     NO_MAINTAINER_REPLY,
     STALE_PRIOR_ATTEMPT,
     NO_REPRODUCTION,
@@ -2309,6 +2310,75 @@ class MaintainerDisputedTests(PrescreenTests):
         self.assertTrue(
             any("triage-approval" in warning for warning in record["warnings"])
         )
+
+class IssueLabelRuleTests(PrescreenTests):
+    """A repository that takes a pull request only for a labelled issue.
+
+    sibson/redbeat's rule covers issues the maintainer filed. Mailman #528.
+    """
+
+    QUOTE = (
+        "Issues the maintainer filed take pull requests only when labelled "
+        "`help wanted` or `good first issue`."
+    )
+
+    def screen_with_rule(self) -> None:
+        path = screen_path(self.root, "example/project")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        policy = {
+            "requires_issue_label": True,
+            "constraints": [{"kind": "issue-label", "quote": self.QUOTE}],
+        }
+        path.write_text(
+            json.dumps(
+                {
+                    "repository": "example/project",
+                    "success": True,
+                    "verdict": "pass",
+                    "gates": [{"name": "policy", "passed": True, "data": policy}],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    def screened(self, *, association: str, labels: list[str]) -> dict:
+        self.screen_with_rule()
+        issue = {
+            "number": 7,
+            "title": "Crash on empty input",
+            "body": "The command crashes on empty input.",
+            "state": "OPEN",
+            "url": "https://github.com/example/project/issues/7",
+            "author": {"login": "reporter"},
+            "labels": [{"name": name} for name in labels],
+            "createdAt": "2026-09-01T00:00:00Z",
+            "updatedAt": "2026-09-01T00:00:00Z",
+        }
+        return prescreen_issue(
+            self.root,
+            "example/project#7",
+            executable=self.stub(
+                "[]", issue, issue_api={"author_association": association}
+            ),
+        )
+
+    def test_a_maintainer_issue_without_the_label_is_rejected(self) -> None:
+        record = self.screened(association="OWNER", labels=["bug", "confirmed"])
+
+        self.assertEqual(record["verdict"], "reject")
+        self.assertIn(MISSING_ISSUE_LABEL, record["blocking"])
+        self.assertIn("only when labelled", record["next"])
+
+    def test_the_named_label_clears_the_rule(self) -> None:
+        record = self.screened(association="OWNER", labels=["help-wanted"])
+
+        self.assertNotIn(MISSING_ISSUE_LABEL, record["blocking"])
+
+    def test_an_outside_report_is_not_covered(self) -> None:
+        record = self.screened(association="NONE", labels=["bug"])
+
+        self.assertNotIn(MISSING_ISSUE_LABEL, record["blocking"])
+
 
 class PriorDiscussionTests(PrescreenTests):
     """A repository that closes a pull request whose issue nobody answered.

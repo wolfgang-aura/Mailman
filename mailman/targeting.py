@@ -84,6 +84,8 @@ UNACKNOWLEDGED_ATTEMPTS = "unacknowledged-prior-attempts"
 # both the repository screen and the issue's own thread.
 # https://github.com/wolfgang-aura/Mailman/issues/99
 NO_MAINTAINER_REPLY = "no-maintainer-reply"
+#: The repository takes a pull request only for a labelled issue. #528.
+MISSING_ISSUE_LABEL = "missing-issue-label"
 #: An earlier pull request that is no longer a claim on the issue: open and
 #: untouched for a long time, or closed without being merged. A warning, never
 #: a block. The stale attempt is prior art the agent has to read and the pull

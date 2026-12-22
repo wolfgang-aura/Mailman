@@ -62,6 +62,7 @@ from mailman.target_intel import (
 )
 from mailman.shortlist import (
     MAINTAINER_INVITED,
+    label_invites,
     rank_issue,
     render_shortlist,
     sort_shortlist,
@@ -645,6 +646,21 @@ _POLICY_ATTESTATION = re.compile(
     r"|\b(?:pull\s+requests?|prs?)\s+without\s+(?:this\s+|the\s+|an?\s+)?"
     r"(?:human\s+)?attestation\b"
     r")",
+    re.IGNORECASE,
+)
+
+#: A project that takes a pull request only for an issue carrying a label.
+#: sibson/redbeat: "Issues the maintainer filed take pull requests only when
+#: labelled `help wanted` or `good first issue`." Mailman #528.
+REQUIRES_ISSUE_LABEL = "issue-label"
+_POLICY_ISSUE_LABEL = re.compile(
+    r"\b(?:pull[\s-]requests?|prs)\b[^.!?]{0,80}?\bonly\b[^.!?]{0,40}?\blabell?ed\b"
+    r"|\bonly\b[^.!?]{0,80}?\b(?:pull[\s-]requests?|prs)\b[^.!?]{0,60}?\blabell?ed\b",
+    re.IGNORECASE,
+)
+_MAINTAINER_FILED_SCOPE = re.compile(
+    r"maintainers?[\s-](?:filed|opened|created)"
+    r"|(?:filed|opened|created) by (?:a |the )?maintainers?",
     re.IGNORECASE,
 )
 
@@ -1516,11 +1532,14 @@ _CONSTRAINT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (REQUIRES_CLA, _POLICY_CLA),
     (NO_AI_COMMENTS, _POLICY_NO_AI_COMMENTS),
     (REQUIRES_ATTESTATION, _POLICY_ATTESTATION),
+    (REQUIRES_ISSUE_LABEL, _POLICY_ISSUE_LABEL),
 )
 
 #: The constraints whose quote is the whole sentence rather than the matched
 #: phrase, because the phrase alone does not say what the rule is.
-_SENTENCE_CONSTRAINTS = frozenset({PRIOR_DISCUSSION, NO_DUPLICATE_PULL_REQUESTS})
+_SENTENCE_CONSTRAINTS = frozenset(
+    {PRIOR_DISCUSSION, NO_DUPLICATE_PULL_REQUESTS, REQUIRES_ISSUE_LABEL}
+)
 
 #: A constraint that closes the repository to us rather than shaping the work.
 _CLOSING_CONSTRAINTS = frozenset({REQUIRES_CLA, REQUIRES_ATTESTATION})
@@ -1534,6 +1553,12 @@ def _constraints(source: str, flat: str, found: list[dict[str, Any]]) -> None:
             continue
         match = pattern.search(flat)
         if not match:
+            continue
+        # A label a pull request needs before merging is not about the issue.
+        if (
+            kind == REQUIRES_ISSUE_LABEL
+            and "issue" not in _sentence(flat, match.start(), match.end()).lower()
+        ):
             continue
         found.append(
             {
@@ -2202,6 +2227,11 @@ def _policy_gate(gh: _Gh, slug: str) -> dict[str, Any]:
                     " A signed CLA is needed before a first pull request "
                     "merges, and the operator does not sign CLAs."
                 )
+            if REQUIRES_ISSUE_LABEL in kinds:
+                detail += (
+                    " Only a labelled issue takes a pull request, so "
+                    "`prescreen` refuses one without the label."
+                )
             if REQUIRES_ATTESTATION in kinds:
                 detail += (
                     " A person has to attest they reviewed each pull request, "
@@ -2230,6 +2260,7 @@ def _policy_gate(gh: _Gh, slug: str) -> dict[str, Any]:
                 "requires_cla": REQUIRES_CLA in kinds,
                 "forbids_ai_comments": NO_AI_COMMENTS in kinds,
                 "requires_attestation": REQUIRES_ATTESTATION in kinds,
+                "requires_issue_label": REQUIRES_ISSUE_LABEL in kinds,
                 # Marks a screen that read CLA checks; one from before #440
                 # may say False for an EasyCLA repository. Mailman #442.
                 "cla_checks_read": True,
@@ -3221,6 +3252,39 @@ def requires_prior_discussion(record: dict[str, Any] | None) -> dict[str, Any] |
     return _recorded_constraint(
         record, kind=PRIOR_DISCUSSION, flag="requires_prior_discussion"
     )
+
+
+def requires_issue_label(record: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The constraint, when only a labelled issue takes a pull request."""
+    return _recorded_constraint(
+        record, kind=REQUIRES_ISSUE_LABEL, flag="requires_issue_label"
+    )
+
+
+def issue_label_missing(
+    rule: dict[str, Any], labels: list[Any], *, maintainer_filed: bool
+) -> bool:
+    """Whether this issue lacks the label the repository's rule asks for.
+
+    A rule scoped to issues the maintainer filed leaves other reports alone.
+    The labels the rule names in backticks count; a rule that names none
+    accepts the usual invitations.
+    """
+    quote = str(rule.get("quote") or "")
+    if _MAINTAINER_FILED_SCOPE.search(quote) and not maintainer_filed:
+        return False
+    named = [{"name": name} for name in re.findall(r"`([^`]+)`", quote)]
+    if not named:
+        return not label_invites(labels)
+
+    def names(entries: list[Any]) -> set[str]:
+        return {
+            " ".join(name.lower().replace("-", " ").replace("_", " ").split())
+            for entry in entries
+            if (name := entry.get("name") if isinstance(entry, dict) else entry)
+        }
+
+    return not names(named) & names(labels)
 
 
 def forbids_duplicate_pull_requests(
